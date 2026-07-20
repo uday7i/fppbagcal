@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flamingo Paper Packs — Bag Price Calculator</title>
+<style>
+  :root{
+    --bg:#12151a;
+    --panel:#191d24;
+    --panel-2:#1f242c;
+    --border:#2a303a;
+    --text:#e9edf2;
+    --muted:#8a92a1;
+    --accent:#ec5b7a;
+    --accent-2:#f28aa0;
+    --accent-soft:rgba(236,91,122,0.12);
+    --good:#4dd08a;
+    --warn:#f2b84a;
+    --bad:#f2685a;
+    --radius:14px;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    min-height:100vh;
+  }
+  /* ───────── Auth Overlay ───────── */
+  #auth-overlay{
+    position:fixed;inset:0;z-index:999;
+    background:radial-gradient(circle at 30% 20%, #1c2029 0%, #0d0f13 70%);
+    display:flex;align-items:center;justify-content:center;
+    transition:opacity .45s ease;
+  }
+  #auth-overlay.hidden{opacity:0;pointer-events:none;}
+  .auth-card{
+    width:min(380px,90vw);background:var(--panel);border:1px solid var(--border);
+    border-radius:var(--radius);padding:32px 28px;text-align:center;
+    box-shadow:0 20px 60px rgba(0,0,0,.5);
+  }
+  .auth-card h2{margin:0 0 4px;font-size:20px;}
+  .auth-card p{color:var(--muted);font-size:13px;margin:0 0 22px;}
+  .auth-input-wrap{position:relative;margin-bottom:10px;}
+  #auth-password-input{
+    width:100%;padding:13px 42px 13px 14px;border-radius:10px;
+    border:1px solid var(--border);background:var(--panel-2);color:var(--text);
+    font-size:15px;outline:none;transition:border-color .2s;
+  }
+  #auth-password-input:focus{border-color:var(--accent);}
+  #auth-password-input.shake{animation:shake .4s;}
+  @keyframes shake{
+    0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)}
+    40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)}
+  }
+  .auth-eye{
+    position:absolute;right:12px;top:50%;transform:translateY(-50%);
+    cursor:pointer;color:var(--muted);background:none;border:none;padding:4px;
+  }
+  .auth-eye:hover{color:var(--text);}
+  #auth-error{
+    color:var(--bad);font-size:12.5px;height:16px;margin-bottom:10px;
+    opacity:0;transition:opacity .2s;
+  }
+  #auth-error.visible{opacity:1;}
+  #auth-submit-btn{
+    width:100%;padding:12px;border:none;border-radius:10px;
+    background:var(--accent);color:#fff;font-size:14.5px;font-weight:600;
+    cursor:pointer;transition:background .2s;
+  }
+  #auth-submit-btn:hover{background:var(--accent-2);}
+  .auth-dots{display:flex;gap:6px;justify-content:center;margin-top:20px;}
+  .auth-dot{width:6px;height:6px;border-radius:50%;background:var(--border);transition:background .3s;}
+  .auth-dot.active{background:var(--accent);}
+  .auth-note{margin-top:16px;font-size:11px;color:var(--muted);line-height:1.5;}
+  .auth-footer-line, .page-footer-line{
+    margin-top:12px;padding-top:10px;border-top:1px solid var(--border);
+    font-size:11px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;
+  }
+  .page-footer-line{margin-top:24px;text-align:center;}
+
+  /* ───────── Layout ───────── */
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px;}
+  header.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:26px;}
+  header.top h1{font-size:21px;margin:0;}
+  header.top h1 span{color:var(--accent);}
+  header.top .tag{font-size:12px;color:var(--muted);}
+  .badge{
+    font-size:11px;background:var(--accent-soft);color:var(--accent-2);
+    padding:4px 10px;border-radius:20px;border:1px solid rgba(236,91,122,.3);
+  }
+
+  .grid{display:grid;grid-template-columns:1.1fr 1fr;gap:22px;}
+  @media (max-width:900px){.grid{grid-template-columns:1fr;}}
+
+  .card{
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:22px 22px 24px;
+  }
+  .card h3{margin:0 0 16px;font-size:14.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;}
+  .field-row.single{grid-template-columns:1fr;}
+  .field{display:flex;flex-direction:column;gap:6px;}
+  .field label{font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;}
+  .field label .hint{color:#5c6270;font-weight:400;}
+
+  .input-wrap{position:relative;display:flex;align-items:center;}
+  .input-wrap input{
+    width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--border);
+    background:var(--panel-2);color:var(--text);font-size:14.5px;outline:none;
+    transition:border-color .15s;
+  }
+  .input-wrap input:focus{border-color:var(--accent);}
+  .input-wrap input.invalid{border-color:var(--bad);}
+  .input-wrap.with-unit input{padding-right:64px;}
+  .input-wrap .prefix{position:absolute;left:12px;color:var(--muted);font-size:13px;}
+  .input-wrap.with-prefix input{padding-left:26px;}
+
+  .unit-btn{
+    position:absolute;right:6px;top:50%;transform:translateY(-50%);
+    background:var(--panel);border:1px solid var(--border);color:var(--text);
+    font-size:11px;font-weight:600;padding:5px 8px;border-radius:6px;cursor:pointer;
+  }
+  .unit-btn:hover{border-color:var(--accent);}
+  .unit-dropdown{
+    position:absolute;top:calc(100% + 6px);right:0;background:var(--panel-2);
+    border:1px solid var(--border);border-radius:8px;overflow:hidden;z-index:20;
+    display:none;min-width:70px;box-shadow:0 8px 24px rgba(0,0,0,.35);
+  }
+  .unit-dropdown.active{display:block;}
+  .unit-dropdown-item{
+    padding:8px 12px;font-size:12.5px;cursor:pointer;color:var(--text);
+  }
+  .unit-dropdown-item:hover{background:var(--accent-soft);}
+  .unit-dropdown-item.active{color:var(--accent-2);font-weight:600;}
+  .cm-badge{font-size:11px;color:#5c6270;margin-top:2px;}
+
+  .btn-row{display:flex;gap:10px;margin-top:18px;}
+  .btn{
+    flex:1;padding:12px;border-radius:10px;border:none;font-size:14px;font-weight:600;
+    cursor:pointer;transition:filter .15s, transform .1s;
+  }
+  .btn:active{transform:scale(.98);}
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-primary:hover{filter:brightness(1.08);}
+  .btn-secondary{background:var(--panel-2);color:var(--text);border:1px solid var(--border);}
+  .btn-secondary:hover{border-color:var(--accent);}
+
+  /* ───────── Results ───────── */
+  #results-card{display:none;}
+  .result-row{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:9px 0;border-bottom:1px solid var(--border);font-size:13.5px;
+  }
+  .result-row:last-child{border-bottom:none;}
+  .result-row .label{color:var(--muted);}
+  .result-row .val{font-weight:600;font-variant-numeric:tabular-nums;}
+  .result-row.total{
+    margin-top:6px;padding:14px 14px;background:var(--accent-soft);
+    border-radius:10px;border:1px solid rgba(236,91,122,.3);
+  }
+  .result-row.total .label{color:var(--accent-2);font-weight:600;font-size:13px;}
+  .result-row.total .val{font-size:19px;color:#fff;}
+  .bulk-row{
+    display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);
+    margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);
+  }
+  .bulk-row b{color:var(--text);}
+
+  .sheet-dims{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;
+  }
+  .sheet-dims div{
+    background:var(--panel-2);border:1px solid var(--border);border-radius:9px;
+    padding:10px;text-align:center;
+  }
+  .sheet-dims .k{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;}
+  .sheet-dims .v{font-size:14px;font-weight:600;margin-top:3px;}
+
+  .popped{animation:pop .3s ease;}
+  @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.06)}100%{transform:scale(1)}}
+
+  .meta-row{display:flex;justify-content:space-between;align-items:center;margin-top:16px;font-size:11.5px;color:var(--muted);}
+  .icon-btn{
+    background:var(--panel-2);border:1px solid var(--border);color:var(--muted);
+    border-radius:7px;padding:6px 10px;font-size:11.5px;cursor:pointer;display:flex;gap:5px;align-items:center;
+  }
+  .icon-btn:hover{color:var(--text);border-color:var(--accent);}
+
+  .warn-banner{
+    display:none;background:rgba(242,184,74,.12);border:1px solid rgba(242,184,74,.35);
+    color:var(--warn);font-size:12px;padding:9px 12px;border-radius:9px;margin-bottom:14px;
+  }
+  .warn-banner.visible{display:block;}
+
+  ::selection{background:var(--accent);color:#fff;}
+  input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ AUTH GATE ═══════════ -->
+<div id="auth-overlay">
+  <div class="auth-card">
+    <h2>🔒 Restricted Access</h2>
+    <p>Internal pricing tool — Flamingo Paper Packs staff only</p>
+    <div class="auth-input-wrap">
+      <input type="password" id="auth-password-input" placeholder="Enter password" autocomplete="off">
+      <button type="button" class="auth-eye" id="auth-eye-btn" onclick="authToggleEye()">
+        <svg id="auth-eye-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+    </div>
+    <div id="auth-error">Incorrect password. Try again.</div>
+    <button id="auth-submit-btn" onclick="authSubmit()">Unlock Calculator</button>
+    <div class="auth-dots">
+      <span class="auth-dot active"></span><span class="auth-dot"></span><span class="auth-dot"></span>
+    </div>
+    <div class="auth-note">Note: this is a basic front-door lock for casual access, not a substitute for real server-side security — please don't share the password outside the team.</div>
+    <div class="auth-footer-line">Powered by RUST</div>
+  </div>
+</div>
+
+<!-- ═══════════ MAIN APP ═══════════ -->
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Flamingo<span> Paper Packs</span> — Bag Price Calculator</h1>
+      <div class="tag">Internal costing tool · GST not included · all rates in ₹</div>
+    </div>
+    <span class="badge">version 2.0</span>
+  </header>
+
+  <div class="grid">
+    <!-- ───────── INPUTS ───────── -->
+    <div class="card">
+      <h3>Bag Dimensions</h3>
+      <div class="warn-banner" id="warn-banner">Please check the highlighted fields — some values look off.</div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>Height <span class="hint" id="unit-label-height">inch</span></label>
+          <div class="input-wrap with-unit">
+            <input type="number" id="inp-height" min="0" step="0.01" value="" onclick="event.stopPropagation()">
+            <button type="button" class="unit-btn" id="unit-btn-height" onclick="toggleUnitDropdown('height')">INCH</button>
+            <div class="unit-dropdown" id="unit-dropdown-height">
+              <div class="unit-dropdown-item active" onclick="changeUnit('height','inch')">inch</div>
+              <div class="unit-dropdown-item" onclick="changeUnit('height','cm')">cm</div>
+              <div class="unit-dropdown-item" onclick="changeUnit('height','mm')">mm</div>
+            </div>
+          </div>
+          <div class="cm-badge" id="cm-height">0.0000 cm</div>
+        </div>
+        <div class="field">
+          <label>Width <span class="hint" id="unit-label-width">inch</span></label>
+          <div class="input-wrap with-unit">
+            <input type="number" id="inp-width" min="0" step="0.01" value="" onclick="event.stopPropagation()">
+            <button type="button" class="unit-btn" id="unit-btn-width" onclick="toggleUnitDropdown('width')">INCH</button>
+            <div class="unit-dropdown" id="unit-dropdown-width">
+              <div class="unit-dropdown-item active" onclick="changeUnit('width','inch')">inch</div>
+              <div class="unit-dropdown-item" onclick="changeUnit('width','cm')">cm</div>
+              <div class="unit-dropdown-item" onclick="changeUnit('width','mm')">mm</div>
+            </div>
+          </div>
+          <div class="cm-badge" id="cm-width">0.0000 cm</div>
+        </div>
+      </div>
+
+      <div class="field-row single">
+        <div class="field">
+          <label>Gusset <span class="hint" id="unit-label-gusset">inch</span></label>
+          <div class="input-wrap with-unit">
+            <input type="number" id="inp-gusset" min="0" step="0.01" value="" onclick="event.stopPropagation()">
+            <button type="button" class="unit-btn" id="unit-btn-gusset" onclick="toggleUnitDropdown('gusset')">INCH</button>
+            <div class="unit-dropdown" id="unit-dropdown-gusset">
+              <div class="unit-dropdown-item active" onclick="changeUnit('gusset','inch')">inch</div>
+              <div class="unit-dropdown-item" onclick="changeUnit('gusset','cm')">cm</div>
+              <div class="unit-dropdown-item" onclick="changeUnit('gusset','mm')">mm</div>
+            </div>
+          </div>
+          <div class="cm-badge" id="cm-gusset">0.0000 cm</div>
+        </div>
+      </div>
+
+      <h3 style="margin-top:20px;">Paper &amp; Cost Inputs</h3>
+      <div class="field-row">
+        <div class="field">
+          <label>GSM</label>
+          <div class="input-wrap"><input type="number" id="inp-gsm" min="0" step="1" value="100"></div>
+        </div>
+        <div class="field">
+          <label>Paper rate <span class="hint">₹/kg</span></label>
+          <div class="input-wrap with-prefix"><span class="prefix">₹</span><input type="number" id="inp-paper" min="0" step="0.01" value="80"></div>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Printing rate <span class="hint">₹/kg</span></label>
+          <div class="input-wrap with-prefix"><span class="prefix">₹</span><input type="number" id="inp-printing" min="0" step="0.01" value="20"></div>
+        </div>
+        <div class="field">
+          <label>Handle cost <span class="hint">₹/bag</span></label>
+          <div class="input-wrap with-prefix"><span class="prefix">₹</span><input type="number" id="inp-handle" min="0" step="0.01" value="1"></div>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Glue cost <span class="hint">₹/bag</span></label>
+          <div class="input-wrap with-prefix"><span class="prefix">₹</span><input type="number" id="inp-glue" min="0" step="0.01" value="0.25"></div>
+        </div>
+        <div class="field">
+          <label>Packing cost <span class="hint">₹/bag</span></label>
+          <div class="input-wrap with-prefix"><span class="prefix">₹</span><input type="number" id="inp-packing" min="0" step="0.01" value="0.2"></div>
+        </div>
+      </div>
+
+      <h3 style="margin-top:20px;">Margins &amp; Quantity</h3>
+      <div class="field-row">
+        <div class="field">
+          <label>Vendor margin <span class="hint">₹/bag flat</span></label>
+          <div class="input-wrap with-prefix"><span class="prefix">₹</span><input type="number" id="inp-vendor-margin" min="0" step="0.01" value="1.50"></div>
+        </div>
+        <div class="field">
+          <label>Flamingo margin <span class="hint">%</span></label>
+          <div class="input-wrap"><input type="number" id="inp-flamingo-margin" min="0" step="0.5" value="25"></div>
+        </div>
+      </div>
+      <div class="field-row single">
+        <div class="field">
+          <label>Order quantity <span class="hint">bags — for bulk total</span></label>
+          <div class="input-wrap"><input type="number" id="inp-qty" min="0" step="100" value="1000"></div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="resetDefaults()">Reset</button>
+        <button class="btn btn-primary" onclick="calculate()">Calculate</button>
+      </div>
+    </div>
+
+    <!-- ───────── RESULTS ───────── -->
+    <div class="card" id="results-card">
+      <h3>Sheet Layout</h3>
+      <div class="sheet-dims">
+        <div><div class="k">Paper Height</div><div class="v" id="d-paperH">–</div></div>
+        <div><div class="k">Total Width</div><div class="v" id="d-totalW">–</div></div>
+        <div><div class="k">Gusset ×0.6</div><div class="v" id="d-guss60">–</div></div>
+      </div>
+
+      <h3>Cost Breakdown <span class="hint" style="font-weight:400;">(per bag)</span></h3>
+      <div class="result-row"><span class="label">Paper value</span><span class="val" id="r-paperVal">–</span></div>
+      <div class="result-row"><span class="label">Labour (5% of paper)</span><span class="val" id="r-labour">–</span></div>
+      <div class="result-row"><span class="label">Glue</span><span class="val" id="r-glue">–</span></div>
+      <div class="result-row"><span class="label">Packing</span><span class="val" id="r-packing">–</span></div>
+      <div class="result-row"><span class="label">Handle</span><span class="val" id="r-handle">–</span></div>
+      <div class="result-row"><span class="label">Vendor cost (subtotal)</span><span class="val" id="r-vendorCost">–</span></div>
+      <div class="result-row"><span class="label">Vendor margin</span><span class="val" id="r-vendorMargin">–</span></div>
+      <div class="result-row"><span class="label">Flamingo purchase price</span><span class="val" id="r-flamingoPurchase">–</span></div>
+      <div class="result-row"><span class="label">Flamingo margin</span><span class="val" id="r-flamingoMargin">–</span></div>
+
+      <div class="result-row total">
+        <span class="label">Final Sales Price / bag</span><span class="val" id="r-finalSales">–</span>
+      </div>
+
+      <div class="bulk-row">
+        <span>Total for <b id="bulk-qty">1000</b> bags</span>
+        <b id="bulk-total">–</b>
+      </div>
+
+      <div class="meta-row">
+        <span id="results-timestamp"></span>
+        <button class="icon-btn" onclick="copyQuote(event)">📋 Copy Quote</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="page-footer-line">Powered by RUST</div>
+
+<script>
+  /* ═══════════ Auth Gate ═══════════ */
+  const AUTH_HASH = '07d7bdbe6c7c3bd4c69e458c55c664b0f3b6919c8b8dd6f66b0823533032eb63';
+  const AUTH_SESSION_KEY = 'fpp_auth_ok';
+
+  (function initAuth() {
+    if (sessionStorage.getItem(AUTH_SESSION_KEY) === '1') {
+      document.getElementById('auth-overlay').style.display = 'none';
+    } else {
+      document.body.style.overflow = 'hidden';
+      setTimeout(function () {
+        var inp = document.getElementById('auth-password-input');
+        if (inp) inp.focus();
+      }, 400);
+    }
+  })();
+
+  async function hashPassword(password) {
+    if (!window.isSecureContext || !crypto.subtle) {
+      // Fallback warning: SubtleCrypto needs HTTPS/localhost.
+      throw new Error('secure-context-required');
+    }
+    const msgBuffer = new TextEncoder().encode(password);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function authSubmit() {
+    var inp = document.getElementById('auth-password-input');
+    var err = document.getElementById('auth-error');
+    var overlay = document.getElementById('auth-overlay');
+
+    let enteredHash;
+    try {
+      enteredHash = await hashPassword(inp.value);
+    } catch (e) {
+      err.textContent = 'This page must be opened over HTTPS for login to work.';
+      err.classList.add('visible');
+      return;
+    }
+
+    if (enteredHash === AUTH_HASH) {
+      sessionStorage.setItem(AUTH_SESSION_KEY, '1');
+      err.classList.remove('visible');
+      overlay.classList.add('hidden');
+      document.body.style.overflow = '';
+      setTimeout(function () { overlay.style.display = 'none'; }, 460);
+    } else {
+      err.textContent = 'Incorrect password. Try again.';
+      err.classList.add('visible');
+      inp.classList.add('shake');
+      inp.value = '';
+      inp.focus();
+      setTimeout(function () { inp.classList.remove('shake'); }, 500);
+    }
+  }
+
+  function authToggleEye() {
+    var inp = document.getElementById('auth-password-input');
+    var icon = document.getElementById('auth-eye-icon');
+    if (inp.type === 'password') {
+      inp.type = 'text';
+      icon.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
+    } else {
+      inp.type = 'password';
+      icon.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+    }
+  }
+
+  // Enter-to-submit ONLY on the password field (bug fix: previously this
+  // was wired to every input on the page, so Enter in the password box
+  // used to run calculate() instead of logging in).
+  document.getElementById('auth-password-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') authSubmit();
+  });
+
+  (function animateDots() {
+    var dots = document.querySelectorAll('.auth-dot');
+    var i = 0;
+    setInterval(function () {
+      dots.forEach(function (d) { d.classList.remove('active'); });
+      i = (i + 1) % dots.length;
+      dots[i].classList.add('active');
+    }, 900);
+  })();
+
+  /* ═══════════ Core Calculator Engine ═══════════ */
+
+  // Canonical values are stored in INCHES here, independent of what's displayed.
+  // This avoids the rounding drift you'd get from repeatedly converting the
+  // already-rounded displayed number back and forth between units.
+  const baseInches = { height: 0, width: 0, gusset: 0 };
+  const unitState = { height: 'inch', width: 'inch', gusset: 'inch' };
+
+  function v(id) { return parseFloat(document.getElementById(id).value) || 0; }
+  function fmt(n, dec) { return '₹' + n.toFixed(dec === undefined ? 4 : dec); }
+  function fmt2(n) { return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+  function pop(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove('popped');
+    void el.offsetWidth;
+    el.classList.add('popped');
+  }
+
+  function convertToInches(val, unit) {
+    if (unit === 'cm') return val / 2.54;
+    if (unit === 'mm') return val / 25.4;
+    return val;
+  }
+  function convertFromInches(val, unit) {
+    if (unit === 'cm') return val * 2.54;
+    if (unit === 'mm') return val * 25.4;
+    return val;
+  }
+
+  function set(id, val) {
+    var el = document.getElementById(id);
+    if (el) { el.textContent = val; pop(id); }
+  }
+
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.input-wrap')) {
+      document.querySelectorAll('.unit-dropdown').forEach(d => d.classList.remove('active'));
+    }
+  });
+
+  function toggleUnitDropdown(field) {
+    document.querySelectorAll('.unit-dropdown').forEach(d => {
+      if (d.id !== 'unit-dropdown-' + field) d.classList.remove('active');
+    });
+    document.getElementById('unit-dropdown-' + field).classList.toggle('active');
+  }
+
+  function changeUnit(field, newUnit) {
+    var oldUnit = unitState[field];
+    var dropdownEl = document.getElementById('unit-dropdown-' + field);
+    if (oldUnit === newUnit) { dropdownEl.classList.remove('active'); return; }
+
+    unitState[field] = newUnit;
+    var inputEl = document.getElementById('inp-' + field);
+    // Re-derive the displayed value from the canonical inch value, not from
+    // the previously-rounded displayed value — prevents drift.
+    inputEl.value = convertFromInches(baseInches[field], newUnit).toFixed(2);
+
+    document.getElementById('unit-btn-' + field).textContent = newUnit.toUpperCase();
+    document.getElementById('unit-label-' + field).textContent = newUnit;
+
+    dropdownEl.querySelectorAll('.unit-dropdown-item').forEach(item => {
+      item.classList.toggle('active', item.textContent.trim().toLowerCase() === newUnit);
+    });
+    dropdownEl.classList.remove('active');
+    updateCmBadges();
+  }
+
+  function syncBaseFromInput(field) {
+    var raw = parseFloat(document.getElementById('inp-' + field).value) || 0;
+    baseInches[field] = convertToInches(raw, unitState[field]);
+  }
+
+  function updateCmBadges() {
+    ['height', 'width', 'gusset'].forEach(syncBaseFromInput);
+    document.getElementById('cm-height').textContent = (baseInches.height * 2.54).toFixed(4) + ' cm';
+    document.getElementById('cm-width').textContent = (baseInches.width * 2.54).toFixed(4) + ' cm';
+    document.getElementById('cm-gusset').textContent = (baseInches.gusset * 2.54).toFixed(4) + ' cm';
+  }
+
+  function validateInputs() {
+    var problems = [];
+    var ids = ['inp-height', 'inp-width', 'inp-gusset', 'inp-gsm', 'inp-paper', 'inp-printing', 'inp-handle', 'inp-glue', 'inp-packing', 'inp-vendor-margin', 'inp-flamingo-margin', 'inp-qty'];
+    ids.forEach(id => document.getElementById(id).classList.remove('invalid'));
+
+    if (v('inp-height') <= 0) problems.push('inp-height');
+    if (v('inp-width') <= 0) problems.push('inp-width');
+    if (v('inp-gsm') <= 0) problems.push('inp-gsm');
+
+    problems.forEach(id => document.getElementById(id).classList.add('invalid'));
+    var banner = document.getElementById('warn-banner');
+    banner.classList.toggle('visible', problems.length > 0);
+    return problems.length === 0;
+  }
+
+  let lastQuote = null;
+
+  function calculate() {
+    updateCmBadges();
+    var ok = validateInputs();
+
+    var hCm = baseInches.height * 2.54;
+    var wCm = baseInches.width * 2.54;
+    var gCm = baseInches.gusset * 2.54;
+
+    var gsm = v('inp-gsm');
+    var paperPx = v('inp-paper');
+    var printPx = v('inp-printing');
+    var handlePx = v('inp-handle');
+    var gluePx = v('inp-glue');
+    var packingPx = v('inp-packing');
+    var vendorMgn = v('inp-vendor-margin');
+    var flamingoMgnPct = v('inp-flamingo-margin') / 100;
+    var qty = v('inp-qty');
+
+    var totalPaperRate = paperPx + printPx;
+
+    var guss60 = gCm * 0.60;
+    var paperH = hCm + guss60;
+    var width2 = wCm * 2;
+    var gusset2 = gCm * 2;
+    var pastingArea = 2.54;
+    var totalW = width2 + gusset2 + pastingArea;
+
+    var paperVal = (paperH * totalW * gsm * totalPaperRate) / 10000000;
+    var labour = paperVal * 0.05;
+    var vendorCost = paperVal + gluePx + packingPx + handlePx + labour;
+    var flamingoPurchase = vendorCost + vendorMgn;
+    var flamingoMgn = flamingoPurchase * flamingoMgnPct;
+    var finalSales = flamingoPurchase + flamingoMgn;
+
+    document.getElementById('cm-height').textContent = hCm.toFixed(4) + ' cm';
+    document.getElementById('cm-width').textContent = wCm.toFixed(4) + ' cm';
+    document.getElementById('cm-gusset').textContent = gCm.toFixed(4) + ' cm';
+
+    set('d-paperH', paperH.toFixed(3) + ' cm');
+    set('d-totalW', totalW.toFixed(3) + ' cm');
+    set('d-guss60', guss60.toFixed(3) + ' cm');
+
+    var card = document.getElementById('results-card');
+    card.style.display = 'block';
+
+    set('r-paperVal', fmt(paperVal));
+    set('r-labour', fmt(labour));
+    set('r-glue', fmt(gluePx, 2));
+    set('r-packing', fmt(packingPx, 2));
+    set('r-handle', fmt(handlePx, 2));
+    set('r-vendorCost', fmt(vendorCost));
+    set('r-vendorMargin', fmt(vendorMgn, 2));
+    set('r-flamingoPurchase', fmt(flamingoPurchase));
+    set('r-flamingoMargin', fmt(flamingoMgn));
+    set('r-finalSales', fmt(finalSales)); // bug fix: ₹ symbol was missing here before
+
+    document.getElementById('bulk-qty').textContent = qty.toLocaleString('en-IN');
+    set('bulk-total', fmt2(finalSales * qty));
+
+    var now = new Date();
+    var stamp = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) +
+      ' · ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('results-timestamp').textContent = stamp;
+
+    lastQuote = {
+      height: document.getElementById('inp-height').value + ' ' + unitState.height,
+      width: document.getElementById('inp-width').value + ' ' + unitState.width,
+      gusset: document.getElementById('inp-gusset').value + ' ' + unitState.gusset,
+      gsm, paperH, totalW, paperVal, labour, gluePx, packingPx, handlePx,
+      vendorCost, vendorMgn, flamingoPurchase, flamingoMgn, finalSales, qty, stamp
+    };
+
+    if (ok) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function copyQuote(evt) {
+    if (!lastQuote) return;
+    const q = lastQuote;
+    const text =
+`Flamingo Paper Packs — Bag Price Quote (${q.stamp})
+Size: H ${q.height} × W ${q.width} × G ${q.gusset} | GSM ${q.gsm}
+Sheet: ${q.paperH.toFixed(2)} cm × ${q.totalW.toFixed(2)} cm
+
+Paper value: ${fmt(q.paperVal)}
+Labour: ${fmt(q.labour)}
+Glue: ${fmt(q.gluePx,2)}  Packing: ${fmt(q.packingPx,2)}  Handle: ${fmt(q.handlePx,2)}
+Vendor cost: ${fmt(q.vendorCost)}
+Vendor margin: ${fmt(q.vendorMgn,2)}
+Flamingo purchase price: ${fmt(q.flamingoPurchase)}
+Flamingo margin: ${fmt(q.flamingoMgn)}
+Final Sales Price / bag: ${fmt(q.finalSales)}
+
+Total for ${q.qty.toLocaleString('en-IN')} bags: ${fmt2(q.finalSales * q.qty)}`;
+
+    const btn = evt ? evt.target.closest('.icon-btn') : document.querySelector('.icon-btn');
+    const original = btn ? btn.textContent : null;
+
+    function showCopied(ok) {
+      if (!btn) return;
+      btn.textContent = ok ? '✅ Copied!' : '⚠️ Copy failed — select & copy manually';
+      setTimeout(() => { btn.textContent = original; }, 1800);
+    }
+
+    // Clipboard API needs a secure context (https/localhost). Many employees
+    // will open this file directly (file://), where it's unavailable — so we
+    // fall back to a hidden textarea + execCommand, which works locally too.
+    if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showCopied(true)).catch(() => fallbackCopy(text, showCopied));
+    } else {
+      fallbackCopy(text, showCopied);
+    }
+  }
+
+  function fallbackCopy(text, cb) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      cb(ok);
+    } catch (e) {
+      cb(false);
+    }
+  }
+
+  function resetDefaults() {
+    document.getElementById('inp-height').value = 0;
+    document.getElementById('inp-width').value = 0;
+    document.getElementById('inp-gusset').value = 0;
+    document.getElementById('inp-gsm').value = 100;
+    document.getElementById('inp-paper').value = 80;
+    document.getElementById('inp-printing').value = 20;
+    document.getElementById('inp-handle').value = 1;
+    document.getElementById('inp-glue').value = 0.25;
+    document.getElementById('inp-packing').value = 0.2;
+    document.getElementById('inp-vendor-margin').value = 1.50;
+    document.getElementById('inp-flamingo-margin').value = 25;
+    document.getElementById('inp-qty').value = 1000;
+
+    ['height', 'width', 'gusset'].forEach(field => {
+      unitState[field] = 'inch';
+      document.getElementById('unit-btn-' + field).textContent = 'INCH';
+      document.getElementById('unit-label-' + field).textContent = 'inch';
+      document.getElementById('unit-dropdown-' + field).querySelectorAll('.unit-dropdown-item').forEach(item => {
+        item.classList.toggle('active', item.textContent.trim().toLowerCase() === 'inch');
+      });
+    });
+
+    document.querySelectorAll('.input-wrap input, #inp-gsm, #inp-paper, #inp-printing, #inp-handle, #inp-glue, #inp-packing, #inp-vendor-margin, #inp-flamingo-margin, #inp-qty')
+      .forEach(el => el.classList.remove('invalid'));
+    document.getElementById('warn-banner').classList.remove('visible');
+
+    updateCmBadges();
+    calculate(); // bug fix: reset previously left stale results on screen
+  }
+
+  ['inp-height', 'inp-width', 'inp-gusset'].forEach(function (id) {
+    document.getElementById(id).addEventListener('input', updateCmBadges);
+  });
+
+  // Enter-to-calculate on the calculator's own inputs only (auth field is
+  // handled separately above so it doesn't accidentally trigger calculate()).
+  document.querySelectorAll('.card input[type="number"]').forEach(function (inp) {
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') calculate(); });
+  });
+
+  /* Initialize */
+  updateCmBadges();
+  calculate();
+</script>
+</body>
+</html>
